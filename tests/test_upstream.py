@@ -49,6 +49,7 @@ from ..config import (
 from . import (
     LzmaFeature,
     XzFeature,
+    make_new_upstream_tarball,
     make_new_upstream_tarball_xz,
     TestCaseWithTransport,
 )
@@ -86,7 +87,9 @@ from ..upstream.pristinetar import (
     upstream_tag_version,
     GitPristineTarSource,
     BzrPristineTarSource,
+    commit_pristine_tar,
 )
+from .test_import_dsc import PristineTarFeature
 
 
 svn_plugin = ModuleAvailableFeature("breezy.plugins.svn.mapping")
@@ -1331,6 +1334,36 @@ upstream-tag = blah-%(version%~%-)s
                     ("upstream_2.1.orig-lib.tar.gz", "lib", "othermd5sum"),
                 ],
             )
+        )
+
+    def test_fetch_tarballs_components_under_one_tag(self):
+        self.requireFeature(PristineTarFeature)
+        self.build_tree(
+            [
+                "unstable/a",
+                "unstable/ext-lib/",
+                "unstable/ext-lib/b",
+                "ext-lib/",
+                "ext-lib/b",
+                "target/",
+            ]
+        )
+        self.tree.add(["a", "ext-lib", "ext-lib/b"])
+        self.tree.branch.tags.set_tag("upstream/2.1", self.tree.commit("2.1"))
+        names = ["pkg_2.1.orig.tar.gz", "pkg_2.1.orig-ext-lib.tar.gz"]
+        others = ["pkg_2.1.orig-dropped.tar.gz", "other_2.1.orig-a.tar.gz"]
+        for name in names + others:
+            make_new_upstream_tarball("ext-lib", name)
+            commit_pristine_tar(
+                "unstable", name, "upstream/2.1", "Tester <t@example.com>"
+            )
+        source = GitPristineTarSource(
+            self.tree.branch, packaging_branch=self.tree.branch
+        )
+        target = os.path.abspath("target")
+        self.assertEqual(
+            [os.path.join(target, name) for name in names],
+            source.fetch_tarballs("pkg", "2.1", target),
         )
 
 

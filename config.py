@@ -88,6 +88,7 @@ class UpstreamMetadataConfig:
             yaml.scanner.ScannerError,
             yaml.composer.ComposerError,
             yaml.parser.ParserError,
+            yaml.constructor.ConstructorError,
         ) as e:
             raise UpstreamMetadataSyntaxError("debian/upstream/metadata", e) from e
         if isinstance(self.metadata, str):

@@ -370,7 +370,11 @@ def _get_distiller(
     )
 
     # Turn this into a build type?
-    if tree.has_filename(os.path.join(subpath, "debian/debcargo.toml")):
+    # DebcargoDistiller finds the crate from the source name, which only
+    # works for rust- packages.
+    if changelog.package.startswith("rust-") and tree.has_filename(
+        os.path.join(subpath, "debian/debcargo.toml")
+    ):
         return DebcargoDistiller(
             tree, subpath, top_level=top_level, use_existing=use_existing
         )

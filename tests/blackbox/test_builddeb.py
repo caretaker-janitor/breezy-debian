@@ -166,6 +166,13 @@ class TestBuilddeb(BuilddebTestCase):
         self.run_bzr('bd --dont-purge --native --builder "touch built"')
         self.assertInBuildDir("built")
 
+    def test_debcargo_toml_not_rust_package(self):
+        tree = self.make_unpacked_source()
+        self.build_tree(["debian/debcargo.toml"])
+        tree.add(["debian/debcargo.toml"])
+        self.run_bzr("bd --dont-purge --native --builder true")
+        self.assertInBuildDir("debian/debcargo.toml")
+
     def test_package_merge_first(self):
         self.make_unpacked_source()
         self.make_upstream_tarball()

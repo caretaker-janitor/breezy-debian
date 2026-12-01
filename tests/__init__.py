@@ -114,6 +114,7 @@ def load_tests(loader, basic_tests, pattern):
         "test_apt_repo",
         "test_builder",
         "test_bzrtools_import",
+        "test_cmds",
         "test_commit_message",
         "test_config",
         "test_dep3",

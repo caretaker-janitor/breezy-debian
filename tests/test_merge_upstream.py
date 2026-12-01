@@ -26,6 +26,7 @@ from debian.changelog import Changelog, Version
 from ....tests import (
     TestCaseWithTransport,
 )
+from ....tests.features import ModuleAvailableFeature
 
 from ..merge_upstream import (
     changelog_add_new_version,
@@ -103,4 +104,37 @@ class GetUpstreamBranchLocationTests(TestCaseWithTransport):
         tree = self.make_branch_and_tree(".")
         self.assertEqual(
             (None, None), get_upstream_branch_location(tree, "", _Config())
+        )
+
+
+UpstreamOntologistFeature = ModuleAvailableFeature("upstream_ontologist.guess")
+
+
+class GetUpstreamBranchLocationGuessedTests(TestCaseWithTransport):
+    def setUp(self):
+        super().setUp()
+        self.requireFeature(UpstreamOntologistFeature)
+
+    def test_guessed_from_watch_file(self):
+        tree = self.make_branch_and_tree(".")
+        self.build_tree_contents(
+            [
+                ("debian/",),
+                (
+                    "debian/watch",
+                    (
+                        "version=4\n"
+                        "https://github.com/breezy-team/breezy-debian/tags"
+                        " .*/v?(\\d\\S*)\\.tar\\.gz\n"
+                    ),
+                ),
+            ]
+        )
+        tree.add(["debian", "debian/watch"])
+        self.assertEqual(
+            (
+                "https://github.com/breezy-team/breezy-debian.git",
+                "https://github.com/breezy-team/breezy-debian",
+            ),
+            get_upstream_branch_location(tree, "", _Config()),
         )

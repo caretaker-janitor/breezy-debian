@@ -234,6 +234,17 @@ def get_tarballs(orig_dir, tree, package, version, locations):
     return fetch_tarball(package, version, orig_dir, locations, v3)
 
 
+def guessed_upstream_value(metadata, field):
+    """Return the value upstream-ontologist guessed for a field, or None.
+
+    upstream-ontologist returns an UpstreamDatum for each field, not its value.
+    """
+    datum = metadata.get(field)
+    if datum is None:
+        return None
+    return datum.value
+
+
 def get_upstream_branch_location(tree, subpath, config, trust_package=False):
     if config.upstream_branch is not None:
         note("Using upstream branch %s (from configuration)", config.upstream_branch)
@@ -254,8 +265,12 @@ def get_upstream_branch_location(tree, subpath, config, trust_package=False):
                 net_access=True,
                 consult_external_directory=False,
             )
-        upstream_branch_location = guessed_upstream_metadata.get("Repository")
-        upstream_branch_browse = guessed_upstream_metadata.get("Repository-Browse")
+        upstream_branch_location = guessed_upstream_value(
+            guessed_upstream_metadata, "Repository"
+        )
+        upstream_branch_browse = guessed_upstream_value(
+            guessed_upstream_metadata, "Repository-Browse"
+        )
         if upstream_branch_location:
             note("Using upstream branch %s (guessed)", upstream_branch_location)
     if upstream_branch_browse is None and upstream_branch_location is not None:

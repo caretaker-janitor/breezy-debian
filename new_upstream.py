@@ -60,6 +60,11 @@ except ImportError:
         UnusableRedirect,
     )
 
+try:
+    from breezy.errors import PermissionDenied
+except ImportError:
+    from dromedary.errors import PermissionDenied
+
 from breezy.workingtree import PointlessMerge
 from breezy.transport import (
     Transport,
@@ -375,9 +380,7 @@ def _convert_exception(url: str, e: Exception) -> Optional[BranchOpenError]:
         return BranchOpenError(url, "Branch does not exist: %s" % e)
     if isinstance(e, UnsupportedProtocol):
         return BranchOpenError(url, str(e))
-    if isinstance(e, errors.ConnectionError):
-        return BranchOpenError(url, str(e))
-    if isinstance(e, errors.PermissionDenied):
+    if isinstance(e, PermissionDenied):
         return BranchOpenError(url, str(e))
     if isinstance(e, errors.InvalidHttpResponse):
         if "Unexpected HTTP status 429" in str(e):

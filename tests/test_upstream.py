@@ -87,6 +87,7 @@ from ..upstream.pristinetar import (
     GitPristineTarSource,
     BzrPristineTarSource,
 )
+from ..upstream.tags import search_for_upstream_version
 
 
 svn_plugin = ModuleAvailableFeature("breezy.plugins.svn.mapping")
@@ -1074,6 +1075,23 @@ class TestUpstreamTagVersion(TestCase):
     def test_distro_upstream_component(self):
         self.assertEqual(
             ("lib", "2.1"), upstream_tag_version("upstream-debian-2.1/lib")
+        )
+
+
+class SearchForUpstreamVersionTests(TestCaseWithTransport):
+    def test_later_commit_with_the_same_message(self):
+        tree = self.make_branch_and_tree(".", format="git")
+        self.build_tree_contents([("hello.txt", "1.0\n")])
+        tree.add(["hello.txt"])
+        import_revid = tree.commit("New upstream version 1.0")
+        self.build_tree_contents([("debian/",), ("debian/changelog", "")])
+        tree.add(["debian", "debian/changelog"])
+        tree.commit("New upstream version 1.0")
+        self.assertEqual(
+            import_revid,
+            search_for_upstream_version(
+                tree.branch.repository, [tree.branch.last_revision()], "hello", "1.0"
+            ),
         )
 
 

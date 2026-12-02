@@ -171,10 +171,16 @@ def search_for_upstream_version(
     graph = repository.get_graph()
     for revid, parents in islice(graph.iter_ancestry(start_revids), scan_depth):
         todo.append(revid)
-    for revid, rev in repository.iter_revisions(todo):
-        if rev is None:
-            continue
-        if _rev_is_upstream_import(rev, package, version):
+    imports = [
+        revid
+        for revid, rev in repository.iter_revisions(todo)
+        if rev is not None and _rev_is_upstream_import(rev, package, version)
+    ]
+    # A packaging commit can repeat the import's message ("New upstream version 1.0").
+    for revid in imports:
+        if not any(
+            other != revid and graph.is_ancestor(other, revid) for other in imports
+        ):
             return revid
 
     # Try again, but this time search for merge revisions

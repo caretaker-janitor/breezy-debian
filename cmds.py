@@ -247,7 +247,7 @@ def _get_upstream_sources(
     apt=None,
     skip_signatures=False,
 ):
-    from .merge_upstream import guessed_upstream_value
+    from .merge_upstream import call_guess_upstream_metadata, guessed_upstream_value
     from .upstream import (
         AptSource,
         SelfSplitSource,
@@ -280,11 +280,10 @@ def _get_upstream_sources(
         else:
 
             def guess_upstream_url():
-                guessed_upstream_metadata = guess_upstream_metadata(
+                guessed_upstream_metadata = call_guess_upstream_metadata(
+                    guess_upstream_metadata,
                     local_tree.abspath(subpath),
-                    trust_package=trust_package,
-                    net_access=True,
-                    consult_external_directory=False,
+                    trust_package,
                 )
                 return guessed_upstream_value(guessed_upstream_metadata, "Repository")
     else:
@@ -961,6 +960,7 @@ class cmd_merge_upstream(Command):
 
         from .hooks import run_hook
         from .merge_upstream import (
+            call_guess_upstream_metadata,
             changelog_add_new_version,
             do_merge,
             get_tarballs,
@@ -1067,11 +1067,8 @@ class cmd_merge_upstream(Command):
                     )
                     upstream_branch = None
                 else:
-                    guessed_upstream_metadata = guess_upstream_metadata(
-                        tree.abspath(subpath),
-                        trust_package=False,
-                        net_access=True,
-                        consult_external_directory=False,
+                    guessed_upstream_metadata = call_guess_upstream_metadata(
+                        guess_upstream_metadata, tree.abspath(subpath), False
                     )
                     guessed_repo = guessed_upstream_value(
                         guessed_upstream_metadata, "Repository"

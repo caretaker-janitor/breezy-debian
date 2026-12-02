@@ -19,6 +19,7 @@
 #
 
 import sys
+import types
 from unittest import mock
 
 from debian.changelog import Changelog, Version
@@ -29,6 +30,7 @@ from ....tests import (
 from ....tests.features import ModuleAvailableFeature
 
 from ..merge_upstream import (
+    call_guess_upstream_metadata,
     changelog_add_new_version,
     get_upstream_branch_location,
 )
@@ -137,4 +139,90 @@ class GetUpstreamBranchLocationGuessedTests(TestCaseWithTransport):
                 "https://github.com/breezy-team/breezy-debian",
             ),
             get_upstream_branch_location(tree, "", _Config()),
+        )
+
+
+# How PyO3 raises a panic in a Rust extension such as upstream-ontologist.
+PanicException = type(
+    "PanicException", (BaseException,), {"__module__": "pyo3_runtime"}
+)
+
+
+class CallGuessUpstreamMetadataTests(TestCaseWithTransport):
+    def test_returns_the_guess(self):
+        calls = []
+
+        def guess(path, **kwargs):
+            calls.append((path, kwargs))
+            return {"Repository": "datum"}
+
+        self.assertEqual(
+            {"Repository": "datum"},
+            call_guess_upstream_metadata(guess, "/src", True),
+        )
+        self.assertEqual(
+            [
+                (
+                    "/src",
+                    {
+                        "trust_package": True,
+                        "net_access": True,
+                        "consult_external_directory": False,
+                    },
+                )
+            ],
+            calls,
+        )
+
+    def test_error_is_no_guess(self):
+        def guess(path, **kwargs):
+            raise RuntimeError("error sending request for url")
+
+        self.assertEqual({}, call_guess_upstream_metadata(guess, "/src", False))
+
+    def test_panic_is_no_guess(self):
+        def guess(path, **kwargs):
+            raise PanicException("failed to import exception")
+
+        self.assertEqual({}, call_guess_upstream_metadata(guess, "/src", False))
+
+    def test_other_error_propagates(self):
+        def guess(path, **kwargs):
+            raise TypeError("a bug")
+
+        self.assertRaises(TypeError, call_guess_upstream_metadata, guess, "/src", False)
+
+    def test_other_base_exception_propagates(self):
+        def guess(path, **kwargs):
+            raise KeyboardInterrupt()
+
+        self.assertRaises(
+            KeyboardInterrupt, call_guess_upstream_metadata, guess, "/src", False
+        )
+
+
+class GetUpstreamBranchLocationGuessFailsTests(TestCaseWithTransport):
+    def setUp(self):
+        super().setUp()
+
+        def guess_upstream_metadata(path, **kwargs):
+            raise PanicException("failed to import exception")
+
+        patcher = mock.patch.dict(
+            sys.modules,
+            {
+                "lintian_brush": None,
+                "lintian_brush.vcs": None,
+                "upstream_ontologist.guess": types.SimpleNamespace(
+                    guess_upstream_metadata=guess_upstream_metadata
+                ),
+            },
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_panic_means_unknown_upstream(self):
+        tree = self.make_branch_and_tree(".")
+        self.assertEqual(
+            (None, None), get_upstream_branch_location(tree, "", _Config())
         )

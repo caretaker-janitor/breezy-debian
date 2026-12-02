@@ -245,6 +245,39 @@ def guessed_upstream_value(metadata, field):
     return datum.value
 
 
+def _is_rust_panic(e):
+    """Whether e is a panic in a Rust extension.
+
+    PyO3 raises a panic as pyo3_runtime.PanicException, which derives from
+    BaseException, not Exception.
+    """
+    cls = type(e)
+    return cls.__module__ == "pyo3_runtime" and cls.__name__ == "PanicException"
+
+
+def call_guess_upstream_metadata(guess_upstream_metadata, path, trust_package):
+    """Guess the upstream metadata of the tree at path.
+
+    Guessing is best effort. When upstream-ontologist fails (it raises its
+    errors as RuntimeError) or panics, this warns and returns no metadata, so
+    the upstream is treated as unknown.
+    """
+    try:
+        return guess_upstream_metadata(
+            path,
+            trust_package=trust_package,
+            net_access=True,
+            consult_external_directory=False,
+        )
+    except RuntimeError as e:
+        warning("upstream-ontologist could not guess the upstream: %s", e)
+    except BaseException as e:
+        if not _is_rust_panic(e):
+            raise
+        warning("upstream-ontologist panicked while guessing the upstream: %s", e)
+    return {}
+
+
 def get_upstream_branch_location(tree, subpath, config, trust_package=False):
     if config.upstream_branch is not None:
         note("Using upstream branch %s (from configuration)", config.upstream_branch)
@@ -259,11 +292,8 @@ def get_upstream_branch_location(tree, subpath, config, trust_package=False):
             )
             guessed_upstream_metadata = {}
         else:
-            guessed_upstream_metadata = guess_upstream_metadata(
-                tree.abspath(subpath),
-                trust_package=trust_package,
-                net_access=True,
-                consult_external_directory=False,
+            guessed_upstream_metadata = call_guess_upstream_metadata(
+                guess_upstream_metadata, tree.abspath(subpath), trust_package
             )
         upstream_branch_location = guessed_upstream_value(
             guessed_upstream_metadata, "Repository"

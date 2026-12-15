@@ -23,10 +23,14 @@ from debian.changelog import Changelog, Version
 from ....tests import (
     TestCaseWithTransport,
 )
+from ....tests.features import ModuleAvailableFeature
 
 from ..merge_upstream import (
     changelog_add_new_version,
+    guessed_upstream_value,
 )
+
+UpstreamOntologistFeature = ModuleAvailableFeature("upstream_ontologist.guess")
 
 
 class ChangelogAddNewVersionTests(TestCaseWithTransport):
@@ -44,3 +48,34 @@ class ChangelogAddNewVersionTests(TestCaseWithTransport):
         self.assertEqual(cl._blocks[0].distributions, "UNRELEASED")
         self.assertEqual(cl._blocks[0].version, Version("1.0-1"))
         self.assertEqual([], list(tree.filter_unversioned_files(["debian/changelog"])))
+
+
+class GuessedUpstreamValueTests(TestCaseWithTransport):
+    def setUp(self):
+        super().setUp()
+        self.requireFeature(UpstreamOntologistFeature)
+
+    def test_value(self):
+        from upstream_ontologist.guess import guess_upstream_metadata
+
+        self.build_tree_contents(
+            [
+                ("debian/",),
+                (
+                    "debian/watch",
+                    (
+                        "version=4\n"
+                        "opts=mode=git https://github.com/breezy-team/breezy-debian.git"
+                        " refs/tags/(.*)\n"
+                    ),
+                ),
+            ]
+        )
+        metadata = guess_upstream_metadata(
+            self.test_dir, net_access=False, consult_external_directory=False
+        )
+        self.assertEqual(
+            "https://github.com/breezy-team/breezy-debian.git",
+            guessed_upstream_value(metadata, "Repository"),
+        )
+        self.assertIsNone(guessed_upstream_value(metadata, "Donation"))

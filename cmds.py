@@ -247,6 +247,7 @@ def _get_upstream_sources(
     apt=None,
     skip_signatures=False,
 ):
+    from .merge_upstream import guessed_upstream_value
     from .upstream import (
         AptSource,
         SelfSplitSource,
@@ -285,7 +286,7 @@ def _get_upstream_sources(
                     net_access=True,
                     consult_external_directory=False,
                 )
-                return guessed_upstream_metadata.get("Repository")
+                return guessed_upstream_value(guessed_upstream_metadata, "Repository")
     else:
         guess_upstream_url = None
 
@@ -963,6 +964,7 @@ class cmd_merge_upstream(Command):
             changelog_add_new_version,
             do_merge,
             get_tarballs,
+            guessed_upstream_value,
         )
         from .upstream import (
             PackageVersionNotPresent,
@@ -1071,7 +1073,9 @@ class cmd_merge_upstream(Command):
                         net_access=True,
                         consult_external_directory=False,
                     )
-                    guessed_repo = guessed_upstream_metadata.get("Repository")
+                    guessed_repo = guessed_upstream_value(
+                        guessed_upstream_metadata, "Repository"
+                    )
                     if guessed_repo:
                         note(
                             "Opening upstream-ontologist provided branch %s",
